@@ -70,8 +70,8 @@ class SettingsDialog(
         defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
         iconImages = AppIconLoader.icons
         contentPane = buildRootPanel()
-        minimumSize = Dimension(560, 460)
-        preferredSize = Dimension(620, 520)
+        minimumSize = Dimension(560, 480)
+        preferredSize = Dimension(620, 550)
         rootPane.defaultButton = saveButton
         pack()
         setLocationRelativeTo(null)

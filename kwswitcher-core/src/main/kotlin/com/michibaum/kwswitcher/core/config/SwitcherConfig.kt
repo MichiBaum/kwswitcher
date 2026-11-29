@@ -98,6 +98,7 @@ data class HotkeyConfig(
 data class SwitcherConfig(
     val hotkey: HotkeyConfig = HotkeyConfig(),
     val theme: ThemeOption = ThemeOption.SYSTEM,
+    val maxOverlayHeightPercent: Int = DEFAULT_MAX_OVERLAY_HEIGHT_PERCENT,
     val showMonitorBadge: Boolean = true,
     val showMinimizedBadge: Boolean = true,
     val ignoredProcesses: List<String> = DEFAULT_IGNORED_PROCESSES,
@@ -118,10 +119,25 @@ data class SwitcherConfig(
     private val compiledTitleRegexes: List<Regex> = compiledRegexOutcomes.mapNotNull { it.regex }
 
     /**
-     * Validation warnings for any malformed entries in [ignoredTitlePatterns].
+     * Runtime-safe maximum overlay height percentage clamped to [MIN_OVERLAY_HEIGHT_PERCENT]..[MAX_OVERLAY_HEIGHT_PERCENT].
+     */
+    val effectiveMaxOverlayHeightPercent: Int
+        get() = maxOverlayHeightPercent.coerceIn(MIN_OVERLAY_HEIGHT_PERCENT, MAX_OVERLAY_HEIGHT_PERCENT)
+
+    /**
+     * Validation warnings for out-of-range settings or malformed entries in [ignoredTitlePatterns].
      */
     val validationWarnings: List<String>
-        get() = compiledRegexOutcomes.mapNotNull { it.warning }
+        get() = buildList {
+            if (maxOverlayHeightPercent !in MIN_OVERLAY_HEIGHT_PERCENT..MAX_OVERLAY_HEIGHT_PERCENT) {
+                add(
+                    "maxOverlayHeightPercent ($maxOverlayHeightPercent) must be between " +
+                        "$MIN_OVERLAY_HEIGHT_PERCENT and $MAX_OVERLAY_HEIGHT_PERCENT; " +
+                        "clamping to $effectiveMaxOverlayHeightPercent",
+                )
+            }
+            addAll(compiledRegexOutcomes.mapNotNull { it.warning })
+        }
 
     /**
      * Returns `true` if a window with [processName] or [title] matches any configured ignore rule.
@@ -137,6 +153,10 @@ data class SwitcherConfig(
     private data class RegexCompileOutcome(val regex: Regex? = null, val warning: String? = null)
 
     companion object {
+        const val DEFAULT_MAX_OVERLAY_HEIGHT_PERCENT: Int = 75
+        const val MIN_OVERLAY_HEIGHT_PERCENT: Int = 20
+        const val MAX_OVERLAY_HEIGHT_PERCENT: Int = 95
+
         val DEFAULT_IGNORED_PROCESSES: List<String> = listOf(
             "TextInputHost.exe",
             "SearchHost.exe",

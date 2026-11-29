@@ -19,9 +19,11 @@ import javax.swing.JComboBox
 import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
+import javax.swing.JSpinner
+import javax.swing.SpinnerNumberModel
 
 /**
- * Form panel for editing global shortcut dropdowns, UI theme, and row badge visibility.
+ * Form panel for editing global shortcut dropdowns, UI theme, overlay height limit, and row badge visibility.
  */
 class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(BorderLayout()) {
 
@@ -51,6 +53,15 @@ class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(Bord
         }
     }
 
+    internal val maxHeightPercentSpinner = JSpinner(
+        SpinnerNumberModel(
+            SwitcherConfig.DEFAULT_MAX_OVERLAY_HEIGHT_PERCENT,
+            SwitcherConfig.MIN_OVERLAY_HEIGHT_PERCENT,
+            SwitcherConfig.MAX_OVERLAY_HEIGHT_PERCENT,
+            5,
+        ),
+    )
+
     internal val showMonitorBadgeCheckbox = JCheckBox("Show monitor badge ([Mon 1], [Mon 2]) on multi-monitor setups")
     internal val showMinimizedBadgeCheckbox = JCheckBox("Show minimized badge ([Minimized]) on minimized windows")
 
@@ -76,6 +87,7 @@ class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(Bord
             triggerKeyCombo.selectedItem = canonicalHotkey.triggerKey
             reverseModifierCombo.selectedItem = canonicalHotkey.reverseModifier
             themeCombo.selectedItem = config.theme
+            maxHeightPercentSpinner.value = config.effectiveMaxOverlayHeightPercent
             showMonitorBadgeCheckbox.isSelected = config.showMonitorBadge
             showMinimizedBadgeCheckbox.isSelected = config.showMinimizedBadge
             updateHotkeyPreview()
@@ -93,6 +105,8 @@ class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(Bord
     fun applyTo(base: SwitcherConfig): SwitcherConfig = base.copy(
         hotkey = currentHotkey(),
         theme = (themeCombo.selectedItem as? ThemeOption) ?: ThemeOption.SYSTEM,
+        maxOverlayHeightPercent = (maxHeightPercentSpinner.value as? Number)?.toInt()
+            ?: SwitcherConfig.DEFAULT_MAX_OVERLAY_HEIGHT_PERCENT,
         showMonitorBadge = showMonitorBadgeCheckbox.isSelected,
         showMinimizedBadge = showMinimizedBadgeCheckbox.isSelected,
     )
@@ -132,14 +146,15 @@ class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(Bord
         }
 
         addLabeledRow(grid, gbc, row = 0, labelText = "Theme:", control = themeCombo)
+        addLabeledRow(grid, gbc, row = 1, labelText = "Max Overlay Height (%):", control = maxHeightPercentSpinner)
 
         gbc.gridx = 0
-        gbc.gridy = 1
+        gbc.gridy = 2
         gbc.gridwidth = 2
         gbc.weightx = 1.0
         grid.add(showMonitorBadgeCheckbox, gbc)
 
-        gbc.gridy = 2
+        gbc.gridy = 3
         grid.add(showMinimizedBadgeCheckbox, gbc)
 
         section.add(grid, BorderLayout.CENTER)
@@ -175,6 +190,7 @@ class GeneralSettingsPanel(private val onChanged: () -> Unit = {}) : JPanel(Bord
         triggerKeyCombo.addActionListener { hotkeyListener() }
         reverseModifierCombo.addActionListener { hotkeyListener() }
         themeCombo.addActionListener { notifyChanged() }
+        maxHeightPercentSpinner.addChangeListener { notifyChanged() }
         showMonitorBadgeCheckbox.addActionListener { notifyChanged() }
         showMinimizedBadgeCheckbox.addActionListener { notifyChanged() }
     }

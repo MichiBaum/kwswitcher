@@ -5,7 +5,7 @@
 ## Improvements
 
 ### UI/UX Polish (`kwswitcher-core/ui`, `kwswitcher-win32`)
-- **Dynamic overlay height & Windows 11 styling (`SwitcherOverlay.kt`, `kwswitcher-win32`):** Resize the overlay height dynamically to fit the current number of visible matches (up to a max row count), show an explicit empty-state message (`"No matching windows"`) when a query yields zero results, and apply native Windows 11 rounded corners/drop shadow via `DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE)`.
+- **Windows 11 native DWM corner & shadow styling (`kwswitcher-win32`):** Apply native Windows 11 rounded corners and drop shadow to `SwitcherOverlay` via `DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE)`.
 - **Automatic OS theme tracking (`ThemeManager.kt`, `KwSwitcherBootstrap.kt`):** Register a `PropertyChangeListener` on `Toolkit.getDefaultToolkit()` for `"win.lightTheme.on"` so `ThemeOption.SYSTEM` updates live when Windows switches between Light and Dark mode without requiring `Reload Config`.
 - **HiDPI multi-resolution icons (`SystemTrayController.kt`, `Win32IconExtractor.kt`):** Use `BaseMultiResolutionImage` (or `flatlaf-extras` SVG icons) for the system tray icon and window icons so they render crisply at 125%–250% display scaling.
 - **Toast / tray balloon feedback on invalid `config.json`:** In addition to logging warnings and `ConfigLoadResult` diagnostics, display a non-modal tray notification when `Reload Config` encounters malformed JSON or invalid regex patterns.

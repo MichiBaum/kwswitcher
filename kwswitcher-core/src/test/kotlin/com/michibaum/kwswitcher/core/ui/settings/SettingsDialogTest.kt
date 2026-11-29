@@ -38,6 +38,7 @@ class SettingsDialogTest {
         val devDefaults = SwitcherConfig(
             hotkey = HotkeyConfig(modifier = "ALT", triggerKey = "SPACE", reverseModifier = "SHIFT"),
             theme = ThemeOption.DARK,
+            maxOverlayHeightPercent = 80,
             showMonitorBadge = false,
             showMinimizedBadge = true,
         )
@@ -67,6 +68,7 @@ class SettingsDialogTest {
 
             SwingUtilities.invokeAndWait {
                 assertFalse(active.hasUnsavedChanges())
+                assertEquals(75, active.generalPanel.maxHeightPercentSpinner.value)
                 assertTrue(active.saveButton.isEnabled)
                 assertTrue(active.statusLabel.text.contains("config.json"))
 
@@ -76,13 +78,15 @@ class SettingsDialogTest {
                 assertFalse(active.saveButton.isEnabled)
                 assertTrue(active.statusLabel.text.contains("CTRL"))
 
-                // Fix modifier -> Save re-enabled
+                // Fix modifier & edit maxHeightPercentSpinner -> Save re-enabled
                 active.generalPanel.reverseModifierCombo.selectedItem = "SHIFT"
                 active.generalPanel.triggerKeyCombo.selectedItem = "K"
                 active.generalPanel.themeCombo.selectedItem = ThemeOption.LIGHT
+                active.generalPanel.maxHeightPercentSpinner.value = 65
                 active.generalPanel.showMonitorBadgeCheckbox.isSelected = false
                 assertTrue(active.saveButton.isEnabled)
                 assertTrue(active.hasUnsavedChanges())
+                assertEquals(65, active.buildDraftConfig().maxOverlayHeightPercent)
 
                 // Cancel when confirmDiscardChanges returns false keeps draft intact
                 active.showOrFocus(Rectangle(-32000, -32000, 800, 600))
@@ -91,10 +95,11 @@ class SettingsDialogTest {
                 active.handleCancelRequested()
                 assertTrue(active.isWindowVisible)
 
-                // Reset to Defaults loads devDefaults
+                // Reset to Defaults loads devDefaults (including maxOverlayHeightPercent = 80)
                 active.handleResetToDefaults()
                 assertEquals("SPACE", active.generalPanel.triggerKeyCombo.selectedItem)
                 assertEquals(ThemeOption.DARK, active.generalPanel.themeCombo.selectedItem)
+                assertEquals(80, active.generalPanel.maxHeightPercentSpinner.value)
                 assertFalse(active.generalPanel.showMonitorBadgeCheckbox.isSelected)
 
                 // Add ignore rules and test regex validation in IgnoreRulesPanel
@@ -127,6 +132,7 @@ class SettingsDialogTest {
             val persisted = assertNotNull(savedConfig)
             assertEquals("SPACE", persisted.hotkey.triggerKey)
             assertEquals(ThemeOption.DARK, persisted.theme)
+            assertEquals(80, persisted.maxOverlayHeightPercent)
             assertTrue(persisted.ignoredProcesses.contains("Spotify.exe"))
             assertTrue(persisted.ignoredTitlePatterns.contains("^Picture-in-Picture$"))
         } finally {
