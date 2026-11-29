@@ -135,6 +135,15 @@ object SettingsValidator {
             )
         }
 
+        if (draft.maxOverlayHeightPercent !in
+            SwitcherConfig.MIN_OVERLAY_HEIGHT_PERCENT..SwitcherConfig.MAX_OVERLAY_HEIGHT_PERCENT
+        ) {
+            errors.add(
+                "Max overlay height must be between ${SwitcherConfig.MIN_OVERLAY_HEIGHT_PERCENT}% " +
+                    "and ${SwitcherConfig.MAX_OVERLAY_HEIGHT_PERCENT}%.",
+            )
+        }
+
         val normalizedProcesses = deduplicateProcesses(draft.ignoredProcesses)
         val normalizedPatterns = draft.ignoredTitlePatterns
             .map { it.trim() }

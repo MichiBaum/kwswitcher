@@ -32,6 +32,7 @@ class ConfigRepositoryTest {
         val customConfig = SwitcherConfig(
             hotkey = HotkeyConfig(modifier = "ALT", triggerKey = "SPACE", reverseModifier = "SHIFT"),
             theme = ThemeOption.LIGHT,
+            maxOverlayHeightPercent = 85,
             showMonitorBadge = false,
             showMinimizedBadge = true,
             ignoredProcesses = listOf("TextInputHost.exe", "Spotify.exe"),
@@ -41,6 +42,7 @@ class ConfigRepositoryTest {
         repo.save(customConfig)
         val loaded = assertIs<ConfigLoadResult.Loaded>(repo.loadResult())
         assertEquals(customConfig, loaded.config)
+        assertEquals(85, loaded.config.maxOverlayHeightPercent)
         assertTrue(loaded.warnings.isEmpty())
         assertTrue(loaded.config.isIgnored(processName = "cmd", title = "[Admin] Command Prompt"))
     }
@@ -65,6 +67,7 @@ class ConfigRepositoryTest {
         val repo = ConfigRepository(configPath = file)
         val loaded = assertIs<ConfigLoadResult.Loaded>(repo.loadResult())
         assertEquals(ThemeOption.LIGHT, loaded.config.theme)
+        assertEquals(75, loaded.config.maxOverlayHeightPercent)
         assertEquals("ALT", loaded.config.hotkey.modifier)
         assertTrue(loaded.warnings.isEmpty())
     }
@@ -85,12 +88,15 @@ class ConfigRepositoryTest {
         val repo = ConfigRepository(configPath = badRegexFile)
         repo.save(
             SwitcherConfig(
+                maxOverlayHeightPercent = 120,
                 ignoredTitlePatterns = listOf("^Valid$", "[unclosed-bracket"),
             ),
         )
         val loaded = assertIs<ConfigLoadResult.Loaded>(repo.loadResult())
-        assertEquals(1, loaded.warnings.size)
-        assertTrue(loaded.warnings.first().contains("[unclosed-bracket"))
+        assertEquals(2, loaded.warnings.size)
+        assertEquals(95, loaded.config.effectiveMaxOverlayHeightPercent)
+        assertTrue(loaded.warnings.any { it.contains("maxOverlayHeightPercent") })
+        assertTrue(loaded.warnings.any { it.contains("[unclosed-bracket") })
         assertTrue(loaded.config.isIgnored(processName = "any", title = "Valid"))
     }
 

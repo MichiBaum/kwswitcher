@@ -35,6 +35,7 @@ notepad "$env:APPDATA\kwswitcher\config.json"
     "reverseModifier": "SHIFT"
   },
   "theme": "SYSTEM",
+  "maxOverlayHeightPercent": 75,
   "showMonitorBadge": true,
   "showMinimizedBadge": true,
   "ignoredProcesses": [
@@ -69,6 +70,7 @@ Controls the global low-level keyboard shortcut intercepted by `KeyboardHook` (`
 | Property | Type | Default | Accepted Values | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `theme` | `string` | `"SYSTEM"` | `"SYSTEM"`, `"DARK"`, `"LIGHT"` | Controls the FlatLaf color palette for the overlay dialog. `"SYSTEM"` reads Windows' `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` setting automatically. Also changeable directly from **System Tray -> Theme**. |
+| `maxOverlayHeightPercent` | `integer` | `75` | `20`–`95` | Maximum overlay height as a percentage of the active monitor's usable work area. The switcher sizes dynamically to show all matching windows without scrolling until this cap is reached (snapping to whole rows). Values outside `20`–`95` log a warning and clamp safely at runtime. |
 | `showMonitorBadge` | `boolean` | `true` | `true`, `false` | Displays `[Mon 1]`, `[Mon 2]`, ... badges on rows whenever open windows are detected across two or more monitors. |
 | `showMinimizedBadge` | `boolean` | `true` | `true`, `false` | Displays a `[Minimized]` badge on windows that are currently minimized to the taskbar. |
 
@@ -95,6 +97,7 @@ If you want Windows Explorer's built-in `Alt+Tab` to remain untouched while invo
     "reverseModifier": "SHIFT"
   },
   "theme": "DARK",
+  "maxOverlayHeightPercent": 75,
   "showMonitorBadge": true,
   "showMinimizedBadge": true,
   "ignoredProcesses": [
@@ -118,6 +121,7 @@ If you want Windows Explorer's built-in `Alt+Tab` to remain untouched while invo
     "reverseModifier": "SHIFT"
   },
   "theme": "SYSTEM",
+  "maxOverlayHeightPercent": 80,
   "showMonitorBadge": true,
   "showMinimizedBadge": false,
   "ignoredProcesses": [

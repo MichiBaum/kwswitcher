@@ -62,6 +62,7 @@ class DiagnosticsRingBuffer(maxEntries: Int = DEFAULT_CAPACITY) {
                     "(reverse=${activeConfig.hotkey.reverseModifier})",
             )
             appendLine("Active Theme   : ${activeConfig.theme}")
+            appendLine("Max Height %   : ${activeConfig.maxOverlayHeightPercent}%")
             appendLine()
             appendLine("--- Recent Log Entries (${lines.size} / $capacity) ---")
             for (line in lines) {

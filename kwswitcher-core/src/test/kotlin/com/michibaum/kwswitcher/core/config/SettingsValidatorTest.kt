@@ -57,6 +57,12 @@ class SettingsValidatorTest {
         assertNull(SettingsValidator.validateRegexPattern("^Picture-in-Picture$"))
         assertNotNull(SettingsValidator.validateRegexPattern("   "))
         assertNotNull(SettingsValidator.validateRegexPattern("(unclosed"))
+
+        assertFalse(SettingsValidator.validate(SwitcherConfig(maxOverlayHeightPercent = 19)).isValid)
+        assertFalse(SettingsValidator.validate(SwitcherConfig(maxOverlayHeightPercent = 96)).isValid)
+        assertTrue(SettingsValidator.validate(SwitcherConfig(maxOverlayHeightPercent = 20)).isValid)
+        assertTrue(SettingsValidator.validate(SwitcherConfig(maxOverlayHeightPercent = 75)).isValid)
+        assertTrue(SettingsValidator.validate(SwitcherConfig(maxOverlayHeightPercent = 95)).isValid)
     }
 
     @Test

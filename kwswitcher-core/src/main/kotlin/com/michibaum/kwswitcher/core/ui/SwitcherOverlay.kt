@@ -13,7 +13,7 @@ import com.michibaum.kwswitcher.core.input.KeyCommandMapper
 import com.michibaum.kwswitcher.core.port.WindowIconPort
 import com.michibaum.kwswitcher.core.sandbox.SyntheticWindowIconPort
 import java.awt.BorderLayout
-import java.awt.Dimension
+import java.awt.CardLayout
 import java.awt.Font
 import java.awt.KeyboardFocusManager
 import java.awt.Rectangle
@@ -26,12 +26,14 @@ import java.awt.event.WindowEvent
 import javax.swing.AbstractListModel
 import javax.swing.BorderFactory
 import javax.swing.JDialog
+import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 import javax.swing.JTextField
 import javax.swing.ListSelectionModel
 import javax.swing.ScrollPaneConstants
+import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
@@ -48,9 +50,16 @@ class SwitcherOverlay(
     private val onRequestForegroundFocus: () -> Unit = {},
     initialConfig: SwitcherConfig = SwitcherConfig(),
     initialPalette: ThemePalette = ThemeManager.DARK_PALETTE,
+    internal val workAreaNormalizer: (Rectangle?) -> Rectangle? = OverlayBoundsCalculator::resolveLogicalWorkArea,
 ) {
     internal val listModel = WindowMatchListModel()
+    private var currentConfig: SwitcherConfig = initialConfig
+    private var anchoredTopY: Int? = null
+    private var lastRawWorkArea: Rectangle? = null
     private var suppressDocumentEvents = false
+    internal var showingEmptyState: Boolean = false
+        private set
+
     private val renderer = WindowListCellRenderer(iconPort = iconPort).apply {
         config = initialConfig
         palette = initialPalette
@@ -68,18 +77,29 @@ class SwitcherOverlay(
     }.apply {
         selectionMode = ListSelectionModel.SINGLE_SELECTION
         cellRenderer = renderer
-        fixedCellHeight = 40
+        fixedCellHeight = OverlayBoundsCalculator.DEFAULT_ROW_HEIGHT
         isFocusable = false
         focusTraversalKeysEnabled = false
     }
 
-    private val rootPanel = JPanel(BorderLayout(0, 0)).apply {
-        preferredSize = Dimension(720, 440)
+    internal val emptyStateLabel = JLabel(EMPTY_STATE_TEXT, SwingConstants.CENTER).apply {
+        font = Font("Segoe UI", Font.PLAIN, 14)
+        isOpaque = true
     }
 
-    private val scrollPane = JScrollPane(windowList).apply {
+    private val rootPanel = JPanel(BorderLayout(0, 0))
+
+    internal val scrollPane = JScrollPane(windowList).apply {
         border = BorderFactory.createEmptyBorder()
         horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+        verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER
+    }
+
+    private val centerLayout = CardLayout()
+    private val centerPanel = JPanel(centerLayout).apply {
+        isOpaque = true
+        add(scrollPane, CARD_LIST)
+        add(emptyStateLabel, CARD_EMPTY)
     }
 
     internal val dialog = JDialog().apply {
@@ -90,11 +110,9 @@ class SwitcherOverlay(
         focusTraversalKeysEnabled = false
 
         rootPanel.add(searchField, BorderLayout.NORTH)
-        rootPanel.add(scrollPane, BorderLayout.CENTER)
+        rootPanel.add(centerPanel, BorderLayout.CENTER)
 
         contentPane = rootPanel
-        pack()
-        setLocationRelativeTo(null)
     }
 
     val isDialogVisible: Boolean
@@ -102,6 +120,11 @@ class SwitcherOverlay(
 
     init {
         applyPalette(initialPalette)
+        dialog.setSize(
+            OverlayBoundsCalculator.DEFAULT_OVERLAY_WIDTH,
+            computeChromeHeight() + OverlayBoundsCalculator.DEFAULT_ROW_HEIGHT,
+        )
+        dialog.setLocationRelativeTo(null)
         configureInputHandlers()
     }
 
@@ -110,11 +133,19 @@ class SwitcherOverlay(
      */
     fun updateConfigAndTheme(config: SwitcherConfig, palette: ThemePalette) {
         val applyBlock = {
+            currentConfig = config
             renderer.config = config
             renderer.palette = palette
             applyPalette(palette)
             SwingUtilities.updateComponentTreeUI(dialog)
             applyPalette(palette)
+            if (dialog.isVisible) {
+                applyOverlayLayout(
+                    rawWorkArea = lastRawWorkArea ?: activeMonitorBoundsProvider(),
+                    itemCount = listModel.size,
+                    openingFromHidden = false,
+                )
+            }
             windowList.repaint()
         }
         if (SwingUtilities.isEventDispatchThread()) {
@@ -133,8 +164,12 @@ class SwitcherOverlay(
             BorderFactory.createMatteBorder(0, 0, 1, 0, palette.searchBorder),
             BorderFactory.createEmptyBorder(10, 12, 10, 12),
         )
+        scrollPane.border = BorderFactory.createEmptyBorder()
         windowList.background = palette.listBackground
         scrollPane.viewport.background = palette.listBackground
+        centerPanel.background = palette.listBackground
+        emptyStateLabel.background = palette.listBackground
+        emptyStateLabel.foreground = palette.badgeForeground
     }
 
     /**
@@ -166,10 +201,17 @@ class SwitcherOverlay(
 
     private fun renderOnEdt(state: SwitcherUiState) {
         if (!state.isVisible) {
+            anchoredTopY = null
+            lastRawWorkArea = null
             if (dialog.isVisible) {
                 dialog.isVisible = false
             }
             return
+        }
+
+        val openingFromHidden = !dialog.isVisible
+        if (openingFromHidden) {
+            anchoredTopY = null
         }
 
         if (searchField.text != state.query) {
@@ -186,14 +228,25 @@ class SwitcherOverlay(
             renderer.multiMonitorDetected != state.multiMonitorDetected
         renderer.armedKillHwnd = state.armedKillHwnd
         renderer.multiMonitorDetected = state.multiMonitorDetected
-        updateListItems(state.matches, state.selectedIndex)
+
+        listModel.setItems(state.matches)
+        showingEmptyState = state.matches.isEmpty()
+        centerLayout.show(centerPanel, if (showingEmptyState) CARD_EMPTY else CARD_LIST)
+
+        val rawWorkArea = state.activeMonitorWorkArea ?: activeMonitorBoundsProvider()
+        lastRawWorkArea = rawWorkArea
+        applyOverlayLayout(
+            rawWorkArea = rawWorkArea,
+            itemCount = state.matches.size,
+            openingFromHidden = openingFromHidden,
+        )
+        syncListSelection(state.matches, state.selectedIndex)
+
         if (badgeStateChanged) {
             windowList.repaint()
         }
 
-        val openingFromHidden = !dialog.isVisible
         if (openingFromHidden) {
-            positionOnActiveMonitor(state.activeMonitorWorkArea)
             dialog.isVisible = true
             dialog.toFront()
         }
@@ -205,19 +258,56 @@ class SwitcherOverlay(
         }
     }
 
-    private fun positionOnActiveMonitor(precomputedWorkArea: Rectangle?) {
-        val workArea = precomputedWorkArea ?: activeMonitorBoundsProvider()
-        if (workArea != null && workArea.width > 0 && workArea.height > 0) {
-            val x = workArea.x + (workArea.width - dialog.width) / 2
-            val y = workArea.y + (workArea.height - dialog.height) / 2
-            dialog.setLocation(x, y)
+    private fun applyOverlayLayout(rawWorkArea: Rectangle?, itemCount: Int, openingFromHidden: Boolean) {
+        val logicalWorkArea = workAreaNormalizer(rawWorkArea)
+        val rowHeight = windowList.fixedCellHeight.takeIf { it > 0 } ?: OverlayBoundsCalculator.DEFAULT_ROW_HEIGHT
+        val spec = OverlayBoundsCalculator.compute(
+            OverlayLayoutInputs(
+                overlayWidth = OverlayBoundsCalculator.DEFAULT_OVERLAY_WIDTH,
+                chromeHeight = computeChromeHeight(),
+                rowHeight = rowHeight,
+                itemCount = itemCount,
+                maxHeightPercent = currentConfig.effectiveMaxOverlayHeightPercent,
+                workArea = logicalWorkArea,
+                previousAnchoredTopY = if (openingFromHidden) null else anchoredTopY,
+            ),
+        )
+        anchoredTopY = spec.anchoredTopY
+        val targetScrollPolicy = if (spec.verticalScrollNeeded) {
+            ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED
         } else {
-            dialog.setLocationRelativeTo(null)
+            ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER
         }
+        if (scrollPane.verticalScrollBarPolicy != targetScrollPolicy) {
+            scrollPane.verticalScrollBarPolicy = targetScrollPolicy
+        }
+        if (logicalWorkArea != null) {
+            if (dialog.bounds != spec.bounds) {
+                dialog.bounds = spec.bounds
+            }
+        } else {
+            if (dialog.width != spec.bounds.width || dialog.height != spec.bounds.height) {
+                dialog.setSize(spec.bounds.width, spec.bounds.height)
+            }
+            if (openingFromHidden) {
+                dialog.setLocationRelativeTo(null)
+                anchoredTopY = dialog.y
+            }
+        }
+        dialog.validate()
     }
 
-    private fun updateListItems(matches: List<WindowMatch>, selectedIndex: Int) {
-        listModel.setItems(matches)
+    private fun computeChromeHeight(): Int {
+        val dialogInsets = dialog.insets
+        val rootInsets = rootPanel.insets
+        val contentInsets = if (showingEmptyState) emptyStateLabel.insets else scrollPane.insets
+        return dialogInsets.top + dialogInsets.bottom +
+            rootInsets.top + rootInsets.bottom +
+            searchField.preferredSize.height +
+            contentInsets.top + contentInsets.bottom
+    }
+
+    private fun syncListSelection(matches: List<WindowMatch>, selectedIndex: Int) {
         if (matches.isNotEmpty() && selectedIndex in matches.indices) {
             if (windowList.selectedIndex != selectedIndex) {
                 windowList.selectedIndex = selectedIndex
@@ -323,5 +413,11 @@ class SwitcherOverlay(
                 fireIntervalRemoved(this, newSize, oldSize - 1)
             }
         }
+    }
+
+    companion object {
+        internal const val EMPTY_STATE_TEXT: String = "No matching windows"
+        private const val CARD_LIST: String = "LIST"
+        private const val CARD_EMPTY: String = "EMPTY"
     }
 }
