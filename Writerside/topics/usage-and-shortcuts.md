@@ -86,6 +86,7 @@ In multi-monitor setups, the overlay automatically centers itself inside the wor
 Right-clicking the **%product% (%cmd_name%)** icon in the Windows system tray opens the management menu:
 
 * **Show Switcher:** Opens the overlay directly in `INTERACTIVE_SEARCH` mode (double-clicking the tray icon triggers the same action).
+* **Settings...:** Opens the graphical settings window to edit the global hotkey, theme, row badges, and process/title ignore rules (with an **Add from Open Windows...** picker, validation, and **Reset to Defaults**).
 * **Reload Config:** Re-reads `%\APPDATA%\kwswitcher\config.json` from disk and applies updated hotkeys, themes, badge toggles, and ignore lists immediately without restarting.
 * **Theme (`Dark` / `Light` / `System`):** Switches the FlatLaf UI theme live and saves the selection back to `%\APPDATA%\kwswitcher\config.json`. `System` automatically follows Windows' *Choose your mode* app theme setting.
 * **Run at Windows Startup:** Adds or removes the per-user Windows logon registry entry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).

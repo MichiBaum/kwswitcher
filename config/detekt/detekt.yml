@@ -74,6 +74,8 @@ style:
       - '**/WindowListCellRenderer.kt'
       - '**/SwitcherOverlay.kt'
       - '**/SyntheticWindowIconPort.kt'
+      - '**/AppIconLoader.kt'
+      - '**/ui/settings/**'
     ignoreNumbers:
       - '-1'
       - '0'

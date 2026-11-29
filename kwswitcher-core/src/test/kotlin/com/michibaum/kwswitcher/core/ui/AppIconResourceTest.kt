@@ -63,6 +63,14 @@ class AppIconResourceTest {
         }
     }
 
+    @Test
+    fun `AppIconLoader decodes multi-resolution images from kwswitcher ico and handles invalid inputs`() {
+        val loaded = AppIconLoader.icons
+        assertEquals(listOf(16, 24, 32, 48, 64, 256), loaded.map { it.getWidth(null) })
+        assertTrue(AppIconLoader.loadIconsFromResource("icons/does-not-exist.ico").isEmpty())
+        assertTrue(AppIconLoader.decodeIcoBytes(byteArrayOf(1, 2, 3)).isEmpty())
+    }
+
     private fun readDirEntry(buffer: ByteBuffer): IconDirEntry {
         val rawWidth = buffer.get().toInt() and BYTE_MASK
         val rawHeight = buffer.get().toInt() and BYTE_MASK

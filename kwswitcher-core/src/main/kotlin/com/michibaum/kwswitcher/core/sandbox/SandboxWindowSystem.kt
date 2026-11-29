@@ -1,5 +1,6 @@
 package com.michibaum.kwswitcher.core.sandbox
 
+import com.michibaum.kwswitcher.core.config.SwitcherConfig
 import com.michibaum.kwswitcher.core.domain.WindowHandle
 import com.michibaum.kwswitcher.core.domain.WindowInfo
 import com.michibaum.kwswitcher.core.port.NativeResult
@@ -18,6 +19,7 @@ private val logger = KotlinLogging.logger {}
 class SandboxWindowSystem(
     initialWindows: List<WindowInfo> = defaultSampleWindows(),
     private val workArea: Rectangle? = DEFAULT_WORK_AREA,
+    private val configProvider: () -> SwitcherConfig = { SwitcherConfig() },
 ) : WindowCatalogPort,
     WindowControlPort {
 
@@ -26,7 +28,10 @@ class SandboxWindowSystem(
     private var windows: List<WindowInfo> = seedWindows
 
     override fun enumerateOpenWindows(): List<WindowInfo> = synchronized(lock) {
-        windows
+        val config = configProvider()
+        reindexZOrder(
+            windows.filterNot { win -> config.isIgnored(processName = win.processName, title = win.title) },
+        )
     }
 
     override fun getActiveMonitorWorkArea(): Rectangle? = workArea?.let(::Rectangle)

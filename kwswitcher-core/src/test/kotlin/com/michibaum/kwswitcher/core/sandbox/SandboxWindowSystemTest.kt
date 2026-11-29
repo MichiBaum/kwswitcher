@@ -1,5 +1,6 @@
 package com.michibaum.kwswitcher.core.sandbox
 
+import com.michibaum.kwswitcher.core.config.SwitcherConfig
 import com.michibaum.kwswitcher.core.domain.WindowHandle
 import com.michibaum.kwswitcher.core.port.NativeResult
 import kotlin.test.Test
@@ -48,6 +49,22 @@ class SandboxWindowSystemTest {
         // Reset restores initial sample windows
         sandbox.reset()
         assertEquals(initial, sandbox.enumerateOpenWindows())
+    }
+
+    @Test
+    fun `SandboxWindowSystem filters ignored processes and title patterns dynamically`() {
+        var activeConfig = SwitcherConfig()
+        val sandbox = SandboxWindowSystem(configProvider = { activeConfig })
+        assertEquals(6, sandbox.enumerateOpenWindows().size)
+
+        activeConfig = SwitcherConfig(
+            ignoredProcesses = listOf("idea64.exe"),
+            ignoredTitlePatterns = listOf("Mozilla Firefox$"),
+        )
+        val filtered = sandbox.enumerateOpenWindows()
+        assertEquals(3, filtered.size)
+        assertEquals(listOf(0, 1, 2), filtered.map { it.zOrder })
+        assertFalse(filtered.any { it.processName == "idea64" || it.processName == "firefox" })
     }
 
     @Test

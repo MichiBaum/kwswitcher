@@ -39,6 +39,26 @@ class SystemTrayControllerTest {
     }
 
     @Test
+    fun `Settings menu item invokes onOpenSettings callback`() {
+        val openSettingsCalls = AtomicInteger(0)
+        SystemTrayController(
+            onShowSwitcher = {},
+            onReloadConfig = {},
+            onSelectTheme = {},
+            onQuit = {},
+            onOpenSettings = { openSettingsCalls.incrementAndGet() },
+        ).use { controller ->
+            controller.buildPopupMenu()
+            val settingsItem = assertNotNull(controller.settingsMenuItem)
+            assertEquals("Settings...", settingsItem.label)
+            for (listener in settingsItem.actionListeners) {
+                listener.actionPerformed(java.awt.event.ActionEvent(settingsItem, 0, "Settings..."))
+            }
+            assertEquals(1, openSettingsCalls.get())
+        }
+    }
+
+    @Test
     fun `unsupported StartupRegistrationPort disables item unless legacy entry exists for cleanup`() {
         val disabledPort = object : StartupRegistrationPort {
             override val isSupported: Boolean = false

@@ -16,7 +16,7 @@
 
 - **Same-Application Window Cycling (`Alt + Backtick` / `Ctrl + G`):** Dedicated global hotkey and/or in-switcher toggle to filter and cycle strictly among windows belonging to the currently active process (e.g., all open IntelliJ IDEA projects or browser windows).
 - **Frecency / MRU Search Boosting:** Persist lightweight usage history pairing search tokens with activated process/window patterns so frequently chosen windows rank first for habitual short queries.
-- **Graphical Settings Dialog:** Accessible from the System Tray and via `Ctrl + ,` in the overlay to interactively record global hotkeys, edit process/title ignore rules, toggle visual badges, and adjust theme/layout options without hand-editing `config.json`.
+- **Interactive Hotkey Recording & Overlay Settings Shortcut (`Ctrl + ,`):** Extend the System Tray **Settings...** window with interactive key-capture recording (temporarily suspending `WH_KEYBOARD_LL`) and an optional `Ctrl + ,` shortcut in `SwitcherOverlay`.
 - **Quick "Ignore Window / Process" Action:** In-switcher shortcut (e.g., `Ctrl + I`) to append the selected window's process or title pattern directly to `config.json` ignore rules.
 - **Elevated / Administrator Launch Option (UIPI Support):** Optional Windows Task Scheduler integration (`Run with highest privileges` at logon) via the System Tray or CLI flag so `WH_KEYBOARD_LL`, `WM_CLOSE`, and focus switching work even when elevated apps (Task Manager, Admin PowerShell) have focus.
 - **Virtual Desktop Awareness & Cross-Desktop Switching:** Option or toggle (`Ctrl + D`) to view and switch to windows across all Windows 10/11 Virtual Desktops with `[Desktop N]` badges.

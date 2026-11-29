@@ -49,6 +49,7 @@ class SystemTrayController(
     private val onReloadConfig: () -> Unit,
     private val onSelectTheme: (ThemeOption) -> Unit,
     private val onQuit: () -> Unit,
+    private val onOpenSettings: () -> Unit = {},
     private val startupPort: StartupRegistrationPort = InMemoryStartupPort(),
     private val visualStyle: TrayVisualStyle = TrayVisualStyle.PRODUCTION,
     private val diagnostics: TrayDiagnosticsCallbacks = TrayDiagnosticsCallbacks(),
@@ -58,6 +59,7 @@ class SystemTrayController(
 
     private var trayIcon: TrayIcon? = null
     private var pinMenuItem: CheckboxMenuItem? = null
+    internal var settingsMenuItem: MenuItem? = null
     internal var startupMenuItem: CheckboxMenuItem? = null
     internal var themeItems: Map<ThemeOption, CheckboxMenuItem> = emptyMap()
 
@@ -115,6 +117,9 @@ class SystemTrayController(
     internal fun buildPopupMenu(initialTheme: ThemeOption = ThemeOption.SYSTEM): PopupMenu {
         val popup = PopupMenu()
         popup.add(MenuItem("Show Switcher").apply { addActionListener { onShowSwitcher() } })
+        val settingsItem = MenuItem("Settings...").apply { addActionListener { onOpenSettings() } }
+        settingsMenuItem = settingsItem
+        popup.add(settingsItem)
         popup.add(MenuItem("Reload Config").apply { addActionListener { onReloadConfig() } })
         popup.add(buildThemeMenu(initialTheme))
 
@@ -199,6 +204,7 @@ class SystemTrayController(
         val icon = trayIcon
         trayIcon = null
         pinMenuItem = null
+        settingsMenuItem = null
         startupMenuItem = null
         themeItems = emptyMap()
         if (icon == null) {

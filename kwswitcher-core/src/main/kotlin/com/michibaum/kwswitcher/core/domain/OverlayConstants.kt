@@ -5,4 +5,5 @@ package com.michibaum.kwswitcher.core.domain
  */
 object OverlayConstants {
     const val OVERLAY_WINDOW_TITLE: String = "Kotlin Switcheroo Overlay"
+    const val SETTINGS_WINDOW_TITLE: String = "Kotlin Switcheroo Settings"
 }

@@ -26,6 +26,7 @@ import com.michibaum.kwswitcher.core.ui.SwitcherOverlay
 import com.michibaum.kwswitcher.core.ui.SystemTrayController
 import com.michibaum.kwswitcher.core.ui.TrayDiagnosticsCallbacks
 import com.michibaum.kwswitcher.core.ui.TrayVisualStyle
+import com.michibaum.kwswitcher.core.ui.settings.SettingsWindowController
 import com.michibaum.kwswitcher.win32.Win32IconExtractor
 import com.michibaum.kwswitcher.win32.Win32KeyboardHook
 import com.michibaum.kwswitcher.win32.Win32SingleInstanceMutex
@@ -85,6 +86,7 @@ class RunningAppSession internal constructor(
     private val traySupplier: () -> SystemTrayController?,
     private val activeConfigRef: AtomicReference<SwitcherConfig>,
     private val appScope: CoroutineScope,
+    private val settingsSupplier: () -> SettingsWindowController? = { null },
 ) : AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -110,6 +112,7 @@ class RunningAppSession internal constructor(
             return
         }
         logger.info { "Shutting down Kotlin Switcheroo (mode=${options.mode})" }
+        settingsSupplier()?.close()
         traySupplier()?.close()
         hotkeyHook.close()
         coordinator.close()
@@ -268,23 +271,13 @@ object KwSwitcherBootstrap {
         enableUi: Boolean,
         hookOverride: HotkeyHookPort?,
     ): RunningAppSession? {
-        val configRepository = ConfigRepository(
-            configPath = profilePaths.configPath,
-            defaultConfig = profilePaths.defaultConfig,
-        )
+        val configRepository = ConfigRepository(profilePaths.configPath, profilePaths.defaultConfig)
         val initialLoad = configRepository.loadResult()
         val activeConfig = AtomicReference(initialLoad.config)
 
-        val appJob = SupervisorJob()
-        val appScope = CoroutineScope(appJob + Dispatchers.Default)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val win32Dispatcher = Dispatchers.IO.limitedParallelism(1)
-
-        val ports = createPlatformPorts(
-            options = options,
-            activeConfig = activeConfig,
-            appScope = appScope,
-        )
-
+        val ports = createPlatformPorts(options, activeConfig, appScope)
         val coordinator = SwitcherCoordinator(
             windowCatalog = ports.catalog,
             windowControl = ports.control,
@@ -293,11 +286,7 @@ object KwSwitcherBootstrap {
             dispatcher = win32Dispatcher,
         )
 
-        val hook = hookOverride ?: createHotkeyHookPort(
-            options = options,
-            activeConfig = activeConfig,
-            coordinator = coordinator,
-        )
+        val hook = hookOverride ?: createHotkeyHookPort(options, activeConfig, coordinator)
         if (!hook.start()) {
             logger.error { "Global keyboard hook failed to start; aborting session" }
             hook.close()
@@ -308,10 +297,9 @@ object KwSwitcherBootstrap {
         }
         coordinator.bindHook(hook)
 
-        val trayRef = AtomicReference<SystemTrayController?>(null)
         val sessionHolder = AtomicReference<RunningAppSession?>(null)
-        val overlay = if (enableUi) {
-            initializeSwingUi(
+        val ui = if (enableUi) {
+            val ctx = UiAssemblyContext(
                 options = options,
                 profilePaths = profilePaths,
                 configRepository = configRepository,
@@ -320,11 +308,11 @@ object KwSwitcherBootstrap {
                 ports = ports,
                 appScope = appScope,
                 win32Dispatcher = win32Dispatcher,
-                trayRef = trayRef,
                 sessionSupplier = { sessionHolder.get() },
             )
+            initializeSwingUi(ctx)
         } else {
-            null
+            UiComponents()
         }
 
         val session = RunningAppSession(
@@ -337,10 +325,11 @@ object KwSwitcherBootstrap {
             singleInstance = singleInstance,
             hotkeyHook = hook,
             iconPort = ports.icons,
-            overlay = overlay,
-            traySupplier = { trayRef.get() },
+            overlay = ui.overlay,
+            traySupplier = { ui.tray },
             activeConfigRef = activeConfig,
             appScope = appScope,
+            settingsSupplier = { ui.settings },
         )
         sessionHolder.set(session)
 
@@ -361,7 +350,7 @@ object KwSwitcherBootstrap {
         activeConfig: AtomicReference<SwitcherConfig>,
         appScope: CoroutineScope,
     ): PlatformPorts = if (options.mode == RuntimeMode.SANDBOX) {
-        val sandbox = SandboxWindowSystem()
+        val sandbox = SandboxWindowSystem(configProvider = { activeConfig.get() })
         PlatformPorts(
             catalog = sandbox,
             control = sandbox,
@@ -403,119 +392,119 @@ object KwSwitcherBootstrap {
         )
     }
 
-    @Suppress("LongParameterList")
-    private fun initializeSwingUi(
-        options: CliOptions,
-        profilePaths: ProfilePaths,
-        configRepository: ConfigRepository,
-        activeConfig: AtomicReference<SwitcherConfig>,
-        coordinator: SwitcherCoordinator,
-        ports: PlatformPorts,
-        appScope: CoroutineScope,
-        win32Dispatcher: kotlinx.coroutines.CoroutineDispatcher,
-        trayRef: AtomicReference<SystemTrayController?>,
-        sessionSupplier: () -> RunningAppSession?,
-    ): SwitcherOverlay {
+    private fun initializeSwingUi(ctx: UiAssemblyContext): UiComponents {
+        val trayRef = AtomicReference<SystemTrayController?>(null)
+        val settingsRef = AtomicReference<SettingsWindowController?>(null)
         var createdOverlay: SwitcherOverlay? = null
         SwingUtilities.invokeAndWait {
-            val initialPalette = ThemeManager.applyTheme(activeConfig.get().theme, updateExistingComponents = false)
+            val initialPalette = ThemeManager.applyTheme(ctx.activeConfig.get().theme, updateExistingComponents = false)
             createdOverlay = SwitcherOverlay(
-                coordinator = coordinator,
-                iconPort = ports.icons,
-                activeMonitorBoundsProvider = { ports.catalog.getActiveMonitorWorkArea() },
+                coordinator = ctx.coordinator,
+                iconPort = ctx.ports.icons,
+                activeMonitorBoundsProvider = { ctx.ports.catalog.getActiveMonitorWorkArea() },
                 onRequestForegroundFocus = {
-                    appScope.launch(win32Dispatcher) {
-                        ports.control.activateOverlay()
+                    ctx.appScope.launch(ctx.win32Dispatcher) {
+                        ctx.ports.control.activateOverlay()
                         createdOverlay?.ensureSearchFocus()
                     }
                 },
-                initialConfig = activeConfig.get(),
+                initialConfig = ctx.activeConfig.get(),
                 initialPalette = initialPalette,
             )
         }
         val overlay = requireNotNull(createdOverlay) { "SwitcherOverlay failed to initialize on Swing EDT" }
 
-        appScope.launch(Dispatchers.Swing) {
-            coordinator.state.collect { state ->
+        val settings = SettingsWindowController(
+            configRepository = ctx.configRepository,
+            activeConfigProvider = { ctx.activeConfig.get() },
+            defaultConfig = ctx.profilePaths.defaultConfig,
+            windowCatalog = ctx.ports.catalog,
+            iconPort = ctx.ports.icons,
+            onConfigSaved = { saved -> applyRuntimeConfig(ctx, saved, overlay, trayRef, settingsRef) },
+            backgroundExecutor = { task -> ctx.appScope.launch(ctx.win32Dispatcher) { task.run() } },
+        )
+        settingsRef.set(settings)
+
+        ctx.appScope.launch(Dispatchers.Swing) {
+            ctx.coordinator.state.collect { state ->
                 overlay.render(state)
                 trayRef.get()?.updatePinnedState(state.pinned)
             }
         }
 
-        val tray = buildTrayController(
-            options = options,
-            profilePaths = profilePaths,
-            configRepository = configRepository,
-            activeConfig = activeConfig,
-            coordinator = coordinator,
-            ports = ports,
-            overlay = overlay,
-            appScope = appScope,
-            trayRef = trayRef,
-            sessionSupplier = sessionSupplier,
-        )
-        tray.install(initialTheme = activeConfig.get().theme)
+        val tray = buildTrayController(ctx, overlay, trayRef, settingsRef)
+        tray.install(initialTheme = ctx.activeConfig.get().theme)
         trayRef.set(tray)
-        return overlay
+        return UiComponents(overlay = overlay, tray = tray, settings = settings)
     }
 
-    @Suppress("LongParameterList")
     private fun buildTrayController(
-        options: CliOptions,
-        profilePaths: ProfilePaths,
-        configRepository: ConfigRepository,
-        activeConfig: AtomicReference<SwitcherConfig>,
-        coordinator: SwitcherCoordinator,
-        ports: PlatformPorts,
+        ctx: UiAssemblyContext,
         overlay: SwitcherOverlay,
-        appScope: CoroutineScope,
         trayRef: AtomicReference<SystemTrayController?>,
-        sessionSupplier: () -> RunningAppSession?,
+        settingsRef: AtomicReference<SettingsWindowController?>,
     ): SystemTrayController = SystemTrayController(
-        onShowSwitcher = { coordinator.dispatch(SwitcherIntent.ShowInteractive) },
+        onShowSwitcher = { ctx.coordinator.dispatch(SwitcherIntent.ShowInteractive) },
+        onOpenSettings = { settingsRef.get()?.showOrFocus() },
         onReloadConfig = {
-            appScope.launch(Dispatchers.IO) {
-                val reloaded = configRepository.loadOrCreate()
-                activeConfig.set(reloaded)
-                ports.icons.clearCache()
-                trayRef.get()?.updateSelectedTheme(reloaded.theme)
-                SwingUtilities.invokeLater {
-                    val palette = ThemeManager.applyTheme(reloaded.theme)
-                    overlay.updateConfigAndTheme(reloaded, palette)
-                }
+            ctx.appScope.launch(Dispatchers.IO) {
+                val reloaded = ctx.configRepository.loadOrCreate()
+                applyRuntimeConfig(ctx, reloaded, overlay, trayRef, settingsRef, clearIcons = true)
             }
         },
         onSelectTheme = { theme: ThemeOption ->
-            val updated = activeConfig.updateAndGet { it.copy(theme = theme) }
+            val updated = ctx.activeConfig.updateAndGet { it.copy(theme = theme) }
             SwingUtilities.invokeLater {
                 val palette = ThemeManager.applyTheme(theme)
                 overlay.updateConfigAndTheme(updated, palette)
+                settingsRef.get()?.refreshTheme()
             }
-            appScope.launch(Dispatchers.IO) {
+            ctx.appScope.launch(Dispatchers.IO) {
                 try {
-                    configRepository.save(updated)
+                    ctx.configRepository.save(updated)
                 } catch (e: IOException) {
-                    logger.warn(e) { "Failed persisting selected theme $theme to ${configRepository.configPath}" }
+                    logger.warn(e) { "Failed persisting selected theme $theme to ${ctx.configRepository.configPath}" }
                 }
             }
         },
-        onQuit = { sessionSupplier()?.close() },
-        startupPort = ports.startup,
-        visualStyle = profilePaths.trayStyle,
+        onQuit = { ctx.sessionSupplier()?.close() },
+        startupPort = ctx.ports.startup,
+        visualStyle = ctx.profilePaths.trayStyle,
         diagnostics = TrayDiagnosticsCallbacks(
-            showPinOverlayToggle = profilePaths.showPinOverlayToggle,
-            initialPinned = options.pinOverlay,
-            onTogglePinOverlay = { pinned -> coordinator.dispatch(SwitcherIntent.SetPinned(pinned)) },
+            showPinOverlayToggle = ctx.profilePaths.showPinOverlayToggle,
+            initialPinned = ctx.options.pinOverlay,
+            onTogglePinOverlay = { pinned -> ctx.coordinator.dispatch(SwitcherIntent.SetPinned(pinned)) },
             onOpenLogDirectory = {
-                appScope.launch(Dispatchers.IO) {
-                    openLogDirectory(KwLoggingHub.logDirectory)
-                }
+                ctx.appScope.launch(Dispatchers.IO) { openLogDirectory(KwLoggingHub.logDirectory) }
             },
             onCopyDiagnostics = {
-                sessionSupplier()?.let { copyDiagnosticsToClipboard(it.buildDiagnosticsReport()) }
+                ctx.sessionSupplier()?.let { copyDiagnosticsToClipboard(it.buildDiagnosticsReport()) }
             },
         ),
     )
+
+    private fun applyRuntimeConfig(
+        ctx: UiAssemblyContext,
+        updated: SwitcherConfig,
+        overlay: SwitcherOverlay,
+        trayRef: AtomicReference<SystemTrayController?>,
+        settingsRef: AtomicReference<SettingsWindowController?>,
+        clearIcons: Boolean = false,
+    ) {
+        ctx.activeConfig.set(updated)
+        if (clearIcons) {
+            ctx.ports.icons.clearCache()
+        }
+        trayRef.get()?.updateSelectedTheme(updated.theme)
+        SwingUtilities.invokeLater {
+            val palette = ThemeManager.applyTheme(updated.theme)
+            overlay.updateConfigAndTheme(updated, palette)
+            settingsRef.get()?.refreshTheme()
+        }
+        if (ctx.coordinator.state.value.isVisible) {
+            ctx.coordinator.dispatch(SwitcherIntent.ShowInteractive)
+        }
+    }
 
     private fun openLogDirectory(logDir: Path?) {
         if (logDir == null) {
@@ -553,5 +542,23 @@ object KwSwitcherBootstrap {
         val control: WindowControlPort,
         val icons: WindowIconPort,
         val startup: StartupRegistrationPort,
+    )
+
+    private data class UiAssemblyContext(
+        val options: CliOptions,
+        val profilePaths: ProfilePaths,
+        val configRepository: ConfigRepository,
+        val activeConfig: AtomicReference<SwitcherConfig>,
+        val coordinator: SwitcherCoordinator,
+        val ports: PlatformPorts,
+        val appScope: CoroutineScope,
+        val win32Dispatcher: kotlinx.coroutines.CoroutineDispatcher,
+        val sessionSupplier: () -> RunningAppSession?,
+    )
+
+    private data class UiComponents(
+        val overlay: SwitcherOverlay? = null,
+        val tray: SystemTrayController? = null,
+        val settings: SettingsWindowController? = null,
     )
 }
