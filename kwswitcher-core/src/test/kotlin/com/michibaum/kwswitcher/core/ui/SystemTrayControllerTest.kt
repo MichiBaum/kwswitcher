@@ -184,8 +184,55 @@ class SystemTrayControllerTest {
             assertTrue(controller.install(initialTheme = ThemeOption.LIGHT))
             assertEquals(baselineCount + 1, systemTray.trayIcons.size)
             assertEquals(true, controller.themeItems[ThemeOption.DARK]?.state)
+            assertEquals(
+                TrayVisualStyle.PRODUCTION.formatTooltip(),
+                controller.installedTooltip,
+            )
         }
 
         assertEquals(baselineCount, systemTray.trayIcons.size)
+    }
+
+    @Test
+    fun `buildPopupMenu renders disabled version header first above separator and clears reference on close`() {
+        var controllerRef: SystemTrayController? = null
+        SystemTrayController(
+            onShowSwitcher = {},
+            onReloadConfig = {},
+            onSelectTheme = {},
+            onQuit = {},
+            visualStyle = TrayVisualStyle.PRODUCTION,
+            appVersion = "1.3.0",
+        ).use { controller ->
+            controllerRef = controller
+            val popup = controller.buildPopupMenu()
+            val versionItem = assertNotNull(controller.versionMenuItem)
+            assertFalse(versionItem.isEnabled, "Version menu header must be disabled (read-only)")
+            assertEquals("kwswitcher v1.3.0", versionItem.label)
+            assertEquals(versionItem, popup.getItem(0))
+            assertEquals("-", popup.getItem(1).label, "Separator must immediately follow version header")
+            assertEquals("Show Switcher", popup.getItem(2).label)
+        }
+        assertEquals(null, controllerRef?.versionMenuItem)
+    }
+
+    @Test
+    fun `TrayVisualStyle formats versioned tooltips and menu headers across PRODUCTION DEV and SANDBOX`() {
+        assertEquals(
+            "Kotlin Switcheroo v1.3.0-SNAPSHOT (kwswitcher)",
+            TrayVisualStyle.PRODUCTION.formatTooltip("1.3.0-SNAPSHOT"),
+        )
+        assertEquals(
+            "Kotlin Switcheroo [DEV] v1.3.0-SNAPSHOT (kwswitcher)",
+            TrayVisualStyle.DEV.formatTooltip("1.3.0-SNAPSHOT"),
+        )
+        assertEquals(
+            "Kotlin Switcheroo [SANDBOX] v1.3.0-SNAPSHOT (kwswitcher)",
+            TrayVisualStyle.SANDBOX.formatTooltip("1.3.0-SNAPSHOT"),
+        )
+
+        assertEquals("kwswitcher v1.3.0", TrayVisualStyle.PRODUCTION.formatMenuHeader("1.3.0"))
+        assertEquals("kwswitcher v1.3.0 [DEV]", TrayVisualStyle.DEV.formatMenuHeader("v1.3.0"))
+        assertEquals("kwswitcher v1.3.0 [SANDBOX]", TrayVisualStyle.SANDBOX.formatMenuHeader("1.3.0"))
     }
 }

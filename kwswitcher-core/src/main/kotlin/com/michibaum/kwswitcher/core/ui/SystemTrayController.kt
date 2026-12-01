@@ -1,6 +1,7 @@
 package com.michibaum.kwswitcher.core.ui
 
 import com.michibaum.kwswitcher.core.config.ThemeOption
+import com.michibaum.kwswitcher.core.domain.AppVersion
 import com.michibaum.kwswitcher.core.port.StartupRegistrationPort
 import com.michibaum.kwswitcher.core.sandbox.InMemoryStartupPort
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -23,10 +24,29 @@ private val logger = KotlinLogging.logger {}
 /**
  * Visual badge and tooltip profile for the system tray icon (`DX-2`).
  */
-enum class TrayVisualStyle(val tooltipLabel: String, val tileColor: Color) {
-    PRODUCTION("Kotlin Switcheroo (kwswitcher)", Color(0x25, 0x63, 0xEB)),
-    DEV("Kotlin Switcheroo [DEV] (kwswitcher)", Color(0xD9, 0x77, 0x06)),
-    SANDBOX("Kotlin Switcheroo [SANDBOX] (kwswitcher)", Color(0x05, 0x96, 0x69)),
+enum class TrayVisualStyle(val tileColor: Color, private val modeBadge: String? = null) {
+    PRODUCTION(Color(0x25, 0x63, 0xEB)),
+    DEV(Color(0xD9, 0x77, 0x06), modeBadge = "[DEV]"),
+    SANDBOX(Color(0x05, 0x96, 0x69), modeBadge = "[SANDBOX]"),
+    ;
+
+    fun formatTooltip(version: String = AppVersion.current): String {
+        val tag = AppVersion.displayTag(version)
+        return if (modeBadge == null) {
+            "Kotlin Switcheroo $tag (kwswitcher)"
+        } else {
+            "Kotlin Switcheroo $modeBadge $tag (kwswitcher)"
+        }
+    }
+
+    fun formatMenuHeader(version: String = AppVersion.current): String {
+        val tag = AppVersion.displayTag(version)
+        return if (modeBadge == null) {
+            "kwswitcher $tag"
+        } else {
+            "kwswitcher $tag $modeBadge"
+        }
+    }
 }
 
 /**
@@ -53,15 +73,20 @@ class SystemTrayController(
     private val startupPort: StartupRegistrationPort = InMemoryStartupPort(),
     private val visualStyle: TrayVisualStyle = TrayVisualStyle.PRODUCTION,
     private val diagnostics: TrayDiagnosticsCallbacks = TrayDiagnosticsCallbacks(),
+    private val appVersion: String = AppVersion.current,
     private val backgroundExecutor: (Runnable) -> Unit = { task -> Thread.ofVirtual().start(task) },
     private val uiExecutor: (Runnable) -> Unit = EventQueue::invokeLater,
 ) : AutoCloseable {
 
     private var trayIcon: TrayIcon? = null
     private var pinMenuItem: CheckboxMenuItem? = null
+    internal var versionMenuItem: MenuItem? = null
     internal var settingsMenuItem: MenuItem? = null
     internal var startupMenuItem: CheckboxMenuItem? = null
     internal var themeItems: Map<ThemeOption, CheckboxMenuItem> = emptyMap()
+
+    internal val installedTooltip: String?
+        get() = trayIcon?.toolTip
 
     /**
      * Installs the system tray icon if supported by the current desktop environment.
@@ -78,13 +103,14 @@ class SystemTrayController(
         return try {
             val tray = SystemTray.getSystemTray()
             val popup = buildPopupMenu(initialTheme)
-            val icon = TrayIcon(createTrayImage(visualStyle), visualStyle.tooltipLabel, popup).apply {
+            val tooltip = visualStyle.formatTooltip(appVersion)
+            val icon = TrayIcon(createTrayImage(visualStyle), tooltip, popup).apply {
                 isImageAutoSize = true
                 addActionListener { onShowSwitcher() }
             }
             tray.add(icon)
             trayIcon = icon
-            logger.debug { "Installed system tray icon (${visualStyle.name})" }
+            logger.debug { "Installed system tray icon (${visualStyle.name}, version=$appVersion)" }
             true
         } catch (e: AWTException) {
             logger.warn(e) { "Failed to add icon to system tray" }
@@ -116,6 +142,13 @@ class SystemTrayController(
 
     internal fun buildPopupMenu(initialTheme: ThemeOption = ThemeOption.SYSTEM): PopupMenu {
         val popup = PopupMenu()
+        val versionItem = MenuItem(visualStyle.formatMenuHeader(appVersion)).apply {
+            isEnabled = false
+        }
+        versionMenuItem = versionItem
+        popup.add(versionItem)
+        popup.addSeparator()
+
         popup.add(MenuItem("Show Switcher").apply { addActionListener { onShowSwitcher() } })
         val settingsItem = MenuItem("Settings...").apply { addActionListener { onOpenSettings() } }
         settingsMenuItem = settingsItem
@@ -203,6 +236,7 @@ class SystemTrayController(
     override fun close() {
         val icon = trayIcon
         trayIcon = null
+        versionMenuItem = null
         pinMenuItem = null
         settingsMenuItem = null
         startupMenuItem = null

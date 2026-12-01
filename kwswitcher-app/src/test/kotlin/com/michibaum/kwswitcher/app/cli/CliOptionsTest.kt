@@ -63,8 +63,18 @@ class CliOptionsTest {
 
         val help = CliOptions.parse(arrayOf("--help")) { null }
         assertTrue(help.showHelp)
+        assertFalse(help.showVersion)
         assertTrue(CliOptions.usageText().contains("--sandbox"))
         assertTrue(CliOptions.usageText().contains("--self-check"))
+        assertTrue(CliOptions.usageText().contains("--version, -v"))
+
+        val longVersion = CliOptions.parse(arrayOf("--version")) { null }
+        assertTrue(longVersion.showVersion)
+        assertTrue(longVersion.warnings.isEmpty())
+
+        val shortVersion = CliOptions.parse(arrayOf("-v")) { null }
+        assertTrue(shortVersion.showVersion)
+        assertTrue(shortVersion.warnings.isEmpty())
     }
 
     @Test

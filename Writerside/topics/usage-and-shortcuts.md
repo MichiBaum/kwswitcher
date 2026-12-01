@@ -83,8 +83,9 @@ In multi-monitor setups, the overlay automatically centers itself inside the wor
 
 ## System Tray Controls
 
-Right-clicking the **%product% (%cmd_name%)** icon in the Windows system tray opens the management menu:
+Hovering over the **%product% (%cmd_name%)** icon in the Windows system tray displays the currently running version in the tooltip, and right-clicking opens the management menu:
 
+* **`%cmd_name% v%version%` *(header)*:** Read-only header at the top of the menu showing the active build version (plus `[DEV]` or `[SANDBOX]` when running in developer modes).
 * **Show Switcher:** Opens the overlay directly in `INTERACTIVE_SEARCH` mode (double-clicking the tray icon triggers the same action).
 * **Settings...:** Opens the graphical settings window to edit the global hotkey, theme, row badges, and process/title ignore rules (with an **Add from Open Windows...** picker, validation, and **Reset to Defaults**).
 * **Reload Config:** Re-reads `%\APPDATA%\kwswitcher\config.json` from disk and applies updated hotkeys, themes, badge toggles, and ignore lists immediately without restarting.
