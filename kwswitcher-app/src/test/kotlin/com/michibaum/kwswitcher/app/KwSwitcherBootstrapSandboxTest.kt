@@ -6,6 +6,7 @@ import com.michibaum.kwswitcher.app.cli.RuntimeMode
 import com.michibaum.kwswitcher.app.logging.KwLoggingHub
 import com.michibaum.kwswitcher.core.coordinator.SwitcherIntent
 import com.michibaum.kwswitcher.core.coordinator.SwitcherMode
+import com.michibaum.kwswitcher.core.domain.AppVersion
 import com.michibaum.kwswitcher.core.port.HotkeyHookPort
 import com.michibaum.kwswitcher.core.port.SingleInstancePort
 import com.michibaum.kwswitcher.core.ui.TrayVisualStyle
@@ -87,9 +88,10 @@ class KwSwitcherBootstrapSandboxTest {
             assertTrue(afterClose.filteredWindows.isEmpty())
 
             val diagnostics = active.buildDiagnosticsReport()
+            assertTrue(diagnostics.contains("Version        : ${AppVersion.current}"))
             assertTrue(diagnostics.contains("Runtime Mode   : SANDBOX"))
             assertTrue(diagnostics.contains("Overlay Pinned : true"))
-            assertTrue(diagnostics.contains("Starting Kotlin Switcheroo"))
+            assertTrue(diagnostics.contains("Starting Kotlin Switcheroo ${AppVersion.displayTag()}"))
 
             // Toggling pin dynamically updates diagnostics report even though options.pinOverlay was true
             runBlocking {

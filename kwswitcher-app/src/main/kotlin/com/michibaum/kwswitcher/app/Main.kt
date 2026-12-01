@@ -1,6 +1,7 @@
 package com.michibaum.kwswitcher.app
 
 import com.michibaum.kwswitcher.app.cli.CliOptions
+import com.michibaum.kwswitcher.core.domain.AppVersion
 import kotlin.system.exitProcess
 
 /**
@@ -13,6 +14,13 @@ fun main(args: Array<String>) {
             System.err.println("Warning: $warning")
         }
         println(CliOptions.usageText())
+        return
+    }
+    if (options.showVersion) {
+        for (warning in options.warnings) {
+            System.err.println("Warning: $warning")
+        }
+        println("Kotlin Switcheroo (kwswitcher) ${AppVersion.displayTag()}")
         return
     }
     if (options.selfCheck) {

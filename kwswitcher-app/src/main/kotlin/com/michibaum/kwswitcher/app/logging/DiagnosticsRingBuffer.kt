@@ -2,6 +2,7 @@ package com.michibaum.kwswitcher.app.logging
 
 import com.michibaum.kwswitcher.app.cli.CliOptions
 import com.michibaum.kwswitcher.core.config.SwitcherConfig
+import com.michibaum.kwswitcher.core.domain.AppVersion
 import java.nio.file.Path
 
 /**
@@ -40,10 +41,12 @@ class DiagnosticsRingBuffer(maxEntries: Int = DEFAULT_CAPACITY) {
         logDirectory: Path?,
         activeConfig: SwitcherConfig,
         pinned: Boolean = options.pinOverlay,
+        version: String = AppVersion.current,
     ): String {
         val lines = snapshot()
         return buildString {
             appendLine("=== Kotlin Switcheroo (kwswitcher) Diagnostics ===")
+            appendLine("Version        : $version")
             appendLine("Runtime Mode   : ${options.mode}")
             appendLine("Hook Installed : ${options.installHook}")
             appendLine("Overlay Pinned : $pinned")

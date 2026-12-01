@@ -10,6 +10,7 @@ import com.michibaum.kwswitcher.core.config.ThemeManager
 import com.michibaum.kwswitcher.core.config.ThemeOption
 import com.michibaum.kwswitcher.core.coordinator.SwitcherCoordinator
 import com.michibaum.kwswitcher.core.coordinator.SwitcherIntent
+import com.michibaum.kwswitcher.core.domain.AppVersion
 import com.michibaum.kwswitcher.core.port.HotkeyHookPort
 import com.michibaum.kwswitcher.core.port.OverlayHookSnapshot
 import com.michibaum.kwswitcher.core.port.SingleInstancePort
@@ -228,7 +229,8 @@ object KwSwitcherBootstrap {
             logger.warn { "CLI option warning: $warning" }
         }
         logger.info {
-            "Starting Kotlin Switcheroo (mode=${options.mode}, hook=${options.installHook}, " +
+            "Starting Kotlin Switcheroo ${AppVersion.displayTag()} " +
+                "(mode=${options.mode}, hook=${options.installHook}, " +
                 "pinned=${options.pinOverlay}, config=${profilePaths.configPath})"
         }
 
@@ -470,6 +472,7 @@ object KwSwitcherBootstrap {
         onQuit = { ctx.sessionSupplier()?.close() },
         startupPort = ctx.ports.startup,
         visualStyle = ctx.profilePaths.trayStyle,
+        appVersion = AppVersion.current,
         diagnostics = TrayDiagnosticsCallbacks(
             showPinOverlayToggle = ctx.profilePaths.showPinOverlayToggle,
             initialPinned = ctx.options.pinOverlay,

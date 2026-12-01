@@ -50,6 +50,7 @@ data class CliOptions(
     val configPath: Path? = null,
     val logLevel: LogLevel = LogLevel.INFO,
     val showHelp: Boolean = false,
+    val showVersion: Boolean = false,
     val selfCheck: Boolean = false,
     val warnings: List<String> = emptyList(),
 ) {
@@ -106,6 +107,7 @@ data class CliOptions(
                 configPath = state.configPath,
                 logLevel = resolvedLogLevel,
                 showHelp = state.showHelp,
+                showVersion = state.showVersion,
                 selfCheck = state.selfCheck,
                 warnings = state.warnings.toList(),
             )
@@ -146,6 +148,11 @@ data class CliOptions(
 
                 token == "--help" || token == "-h" -> {
                     state.showHelp = true
+                    index + 1
+                }
+
+                token == "--version" || token == "-v" -> {
+                    state.showVersion = true
                     index + 1
                 }
 
@@ -223,6 +230,7 @@ data class CliOptions(
               --config <path>       Override path to config.json
               --log-level <level>   Set log verbosity: TRACE, DEBUG, INFO, WARN, ERROR
               --self-check          Boot sandbox subsystems and Panama FFM runtime, verify linkage, and exit 0
+              --version, -v         Print the running version and exit
               --help, -h            Print this help message
         """.trimIndent()
 
@@ -234,6 +242,7 @@ data class CliOptions(
             var configPath: Path? = null,
             var logLevel: LogLevel? = null,
             var showHelp: Boolean = false,
+            var showVersion: Boolean = false,
             var selfCheck: Boolean = false,
             val warnings: MutableList<String> = mutableListOf(),
         )

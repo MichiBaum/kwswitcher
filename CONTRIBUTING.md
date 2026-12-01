@@ -31,6 +31,7 @@ Use the built-in runtime profiles and flags to iterate safely alongside an insta
 | `--config <path>` | Overrides the `config.json` file path. |
 | `--log-level <level>` | Sets log verbosity (`TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`). |
 | `--self-check` | Boots `KwSwitcherBootstrap` in `SANDBOX` mode, verifies Swing/FlatLaf and Panama FFM `Linker` linkage, closes cleanly, and exits `0` (also triggerable via `-Dkwswitcher.selfCheck=true` with `.\mvnw.cmd test-compile exec:exec`). |
+| `--version`, `-v` | Prints the running `kwswitcher` version and exits `0`. |
 
 ### Shared IntelliJ IDEA Run Configurations (`.run/`)
 
@@ -54,7 +55,7 @@ The repository is organized as a three-module Maven reactor enforcing strict com
 kwswitcher/
 ├── kwswitcher-core/    # Pure Kotlin + Swing/FlatLaf (ZERO java.lang.foreign or Win32 imports; runs without --enable-native-access)
 │   ├── config/         # @Serializable SwitcherConfig, ConfigRepository (kotlinx-serialization-json), ThemeManager
-│   ├── domain/         # WindowHandle, WindowInfo, WindowMatch, WindowFilter, OverlayConstants
+│   ├── domain/         # AppVersion, WindowHandle, WindowInfo, WindowMatch, WindowFilter, OverlayConstants
 │   ├── input/          # KeyGesture, LogicalKey, KeyCommandMapper (single source of truth for shortcuts)
 │   ├── port/           # Platform port interfaces (WindowCatalogPort, WindowControlPort, HotkeyHookPort, etc.)
 │   ├── coordinator/    # SwitcherIntent, SwitcherEffect, pure SwitcherReducer, single-threaded SwitcherCoordinator actor
@@ -105,7 +106,7 @@ Run the full CI quality gate locally (tests, Kover coverage reports, `spotless:c
 ## Diagnostics & Logs
 
 - **Log files:** Written to `%APPDATA%\kwswitcher\logs\kwswitcher.log` in production or `%LOCALAPPDATA%\kwswitcher-dev\logs\kwswitcher.log` in `--dev`/`--sandbox` modes (size-capped at `2 x 1 MB`).
-- **System Tray actions:** Right-click the tray icon and use **Open Log Directory** or **Copy Diagnostics** (copies runtime mode, OS/JDK metadata, active config path, hotkey, and recent ring-buffer log lines to the clipboard).
+- **System Tray actions:** Right-click the tray icon and use **Open Log Directory** or **Copy Diagnostics** (copies running version, runtime mode, OS/JDK metadata, active config path, hotkey, and recent ring-buffer log lines to the clipboard).
 
 ---
 
